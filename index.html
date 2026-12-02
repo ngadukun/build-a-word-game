@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word Heist — Crack the Vault</title>
+<style>
+  :root { --gold: #f5c542; --gold-dim: #b8922e; --ink: #f2ead8; --panel: #1c1a17;
+          --panel2: #26221c; --red: #e5484d; --green: #46a758; --line: #3a342a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: #12100d radial-gradient(ellipse at 50% 0%, #241f16 0%, #12100d 70%);
+         color: var(--ink); font-family: Georgia, 'Times New Roman', serif; display: flex; justify-content: center; }
+  #app { width: min(680px, 94vw); padding: 24px 0 48px; }
+  h1 { color: var(--gold); text-align: center; font-size: 42px; margin: 8px 0 0; letter-spacing: 3px; }
+  .tagline { text-align: center; color: #cbbd97; font-style: italic; margin: 2px 0 18px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  .hud { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+         font-size: 18px; margin-bottom: 14px; }
+  .hud b { color: var(--gold); }
+  .timerbar { height: 10px; background: #0d0b09; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; margin-bottom: 16px; }
+  #timerfill { height: 100%; background: var(--gold); width: 100%; transition: width .2s linear; }
+  #timerfill.low { background: var(--red); }
+  .round-label { text-align: center; font-size: 15px; letter-spacing: 2px; color: #cbbd97; text-transform: uppercase; }
+  .vault-code { text-align: center; font-size: 46px; letter-spacing: 10px; color: var(--gold);
+                font-weight: bold; margin: 10px 0 4px; font-family: 'Courier New', monospace; }
+  .clue { text-align: center; font-style: italic; color: #d8cba6; font-size: 18px; min-height: 26px; }
+  #guess { display: block; width: 100%; margin: 16px 0 10px; padding: 13px; font-size: 22px; text-align: center;
+           letter-spacing: 4px; text-transform: uppercase; background: #0d0b09; color: var(--ink);
+           border: 2px solid var(--gold-dim); border-radius: 8px; outline: none; font-family: 'Courier New', monospace; }
+  #guess:focus { border-color: var(--gold); }
+  .btnrow { display: flex; gap: 10px; justify-content: center; }
+  button { cursor: pointer; background: var(--gold); color: #191510; border: none; border-radius: 8px;
+           padding: 12px 26px; font-size: 17px; font-weight: bold; font-family: inherit; }
+  button:hover { filter: brightness(1.1); }
+  button.ghost { background: transparent; color: var(--gold); border: 1px solid var(--gold-dim); }
+  #feedback { text-align: center; font-size: 20px; min-height: 30px; margin-top: 14px; font-weight: bold; }
+  #feedback.good { color: var(--green); }
+  #feedback.bad { color: var(--red); }
+  #feedback.info { color: #cbbd97; }
+  .howto { line-height: 1.55; font-size: 16px; }
+  .howto li { margin-bottom: 6px; }
+  .grid { display: grid; grid-template-columns: repeat(5, 56px); gap: 6px; justify-content: center; margin: 16px 0; }
+  .cell { width: 56px; height: 56px; display: flex; align-items: center; justify-content: center;
+          font-size: 26px; font-weight: bold; background: var(--panel2); border: 1px solid var(--line);
+          border-radius: 8px; cursor: pointer; font-family: 'Courier New', monospace; user-select: none; }
+  .cell:hover { border-color: var(--gold); }
+  .cell.picked { background: var(--gold); color: #191510; border-color: var(--gold); }
+  .cell.wrong { background: var(--red); color: #fff; }
+  #pickedword { text-align: center; font-size: 24px; letter-spacing: 6px; min-height: 32px;
+                font-family: 'Courier New', monospace; color: var(--gold); }
+  .hidden { display: none; }
+  .center { text-align: center; }
+  .big { font-size: 30px; }
+  .muted { color: #a99c7c; }
+  kbd { background: #0d0b09; border: 1px solid var(--line); border-radius: 4px; padding: 1px 7px; font-family: monospace; }
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>&#128272; WORD HEIST</h1>
+  <p class="tagline">Crack the vault. Steal the letters. Don't get caught.</p>
+
+  <!-- Start screen -->
+  <div id="screen-start" class="panel">
+    <div class="howto">
+      <p><b>You are a word thief.</b> Each vault shows a jumbled code word and a clue.
+      Type the unscrambled word before the timer runs out to crack the vault and steal the letters.</p>
+      <ul>
+        <li>&#9201; <b>Beat the clock</b> — every vault has a timer. Longer words pay more, later vaults give you less time.</li>
+        <li>&#128293; <b>Streaks pay</b> — crack vaults in a row to raise your combo multiplier (up to &times;5).</li>
+        <li>&#10060; <b>Wrong guesses cost time</b> — a bad guess burns 3 seconds and breaks your streak.</li>
+        <li>&#128680; <b>Laser Grid</b> — every 5th vault is a letter grid: click the hidden word's letters in order.</li>
+        <li>&#127942; The run ends when the timer hits zero. Your best score is saved on this page.</li>
+      </ul>
+      <p>Controls: type your guess and press <kbd>Enter</kbd> (or the Crack it! button).
+      In a Laser Grid round, click the letters in order, or press <kbd>Esc</kbd> to clear your pick.</p>
+    </div>
+    <div class="btnrow"><button id="btn-start">Start the heist</button></div>
+    <p class="center muted" id="best-line"></p>
+  </div>
+
+  <!-- Game screen -->
+  <div id="screen-game" class="panel hidden">
+    <div class="hud">
+      <span>Score: <b id="hud-score">0</b></span>
+      <span>Streak: <b id="hud-streak">0</b> &nbsp;(combo &times;<b id="hud-combo">1</b>)</span>
+      <span>Vault: <b id="hud-vault">1</b></span>
+      <span>Best: <b id="hud-best">0</b></span>
+    </div>
+    <div class="timerbar"><div id="timerfill"></div></div>
+    <div class="round-label" id="round-label">Vault 1</div>
+
+    <div id="anagram-area">
+      <div class="vault-code" id="vault-code">?????</div>
+      <div class="clue" id="clue"></div>
+      <input id="guess" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"
+             placeholder="TYPE THE WORD" maxlength="16">
+      <div class="btnrow">
+        <button id="btn-guess">Crack it!</button>
+        <button id="btn-skip" class="ghost">Skip vault (&minus;5s)</button>
+      </div>
+    </div>
+
+    <div id="grid-area" class="hidden">
+      <div class="clue" id="grid-clue"></div>
+      <div class="grid" id="grid"></div>
+      <div id="pickedword"></div>
+      <div class="btnrow">
+        <button id="btn-grid-check">Crack it!</button>
+        <button id="btn-grid-clear" class="ghost">Clear</button>
+      </div>
+    </div>
+
+    <div id="feedback" class="info"></div>
+    <p class="center"><button id="btn-quit" class="ghost">End the run</button></p>
+  </div>
+
+  <!-- Game over screen -->
+  <div id="screen-over" class="panel hidden center">
+    <p class="big" id="over-title">CAUGHT!</p>
+    <p id="over-text"></p>
+    <p>Vaults cracked: <b id="over-vaults">0</b> &nbsp; Best streak: <b id="over-beststreak">0</b></p>
+    <p>Final score: <b id="over-score" style="color: var(--gold); font-size: 26px;">0</b></p>
+    <p class="muted" id="over-best"></p>
+    <div class="btnrow"><button id="btn-again">Steal again</button></div>
+  </div>
+
+  <p class="center muted" style="font-size: 13px;">Word Heist — a self-contained word game. No network, no setup: just open this file and play.</p>
+</div>
+<script src="game/game.js"></script>
+</body>
+</html>
